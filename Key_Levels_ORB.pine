@@ -82,21 +82,72 @@ alertFilterPassedInput = input.bool(false, "Filter passed", group = GRP_ORB_ALER
 alertLongInput = input.bool(true, "Long", group = GRP_ORB_ALERTS)
 alertShortInput = input.bool(true, "Short", group = GRP_ORB_ALERTS)
 
-color CRITICAL_HIGH_COLOR = color.rgb(229, 57, 53)
-color CRITICAL_LOW_COLOR = color.rgb(0, 137, 123)
-color VWAP_COLOR = color.rgb(239, 108, 0)
-color IMPORTANT_COLOR = color.rgb(30, 136, 229)
-color IB_COLOR = color.rgb(123, 31, 162)
-color REFERENCE_COLOR = color.rgb(120, 120, 120)
-color PIVOT_COLOR = color.rgb(96, 125, 139)
-color OR_HIGH_COLOR = color.new(color.green, 0)
-color OR_LOW_COLOR = color.new(color.red, 0)
+// -----------------------------------------------------------------------------
+// Level style: colours and line widths
+// Used by every drawing of a level: the chart line, the right-edge label,
+// the history label at the session close and the price-axis badge.
+// -----------------------------------------------------------------------------
+GRP_LEVEL_COLORS = "Level colors"
+pdhColorInput = input.color(color.rgb(229, 57, 53), "PDH", inline = "PDH", group = GRP_LEVEL_COLORS)
+pdhStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "PDH", group = GRP_LEVEL_COLORS)
+pdlColorInput = input.color(color.rgb(0, 137, 123), "PDL", inline = "PDL", group = GRP_LEVEL_COLORS)
+pdlStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "PDL", group = GRP_LEVEL_COLORS)
+onhColorInput = input.color(color.rgb(229, 57, 53), "ONH", inline = "ONH", group = GRP_LEVEL_COLORS)
+onhStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "ONH", group = GRP_LEVEL_COLORS)
+onlColorInput = input.color(color.rgb(0, 137, 123), "ONL", inline = "ONL", group = GRP_LEVEL_COLORS)
+onlStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "ONL", group = GRP_LEVEL_COLORS)
+pwhColorInput = input.color(color.rgb(229, 57, 53), "PWH", inline = "PWH", group = GRP_LEVEL_COLORS)
+pwhStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "PWH", group = GRP_LEVEL_COLORS)
+pwlColorInput = input.color(color.rgb(0, 137, 123), "PWL", inline = "PWL", group = GRP_LEVEL_COLORS)
+pwlStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "PWL", group = GRP_LEVEL_COLORS)
+vwapColorInput = input.color(color.rgb(239, 108, 0), "VWAP", group = GRP_LEVEL_COLORS)
+pdcColorInput = input.color(color.rgb(30, 136, 229), "PDC", inline = "PDC", group = GRP_LEVEL_COLORS)
+pdcStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "PDC", group = GRP_LEVEL_COLORS)
+dayOpenColorInput = input.color(color.rgb(30, 136, 229), "Day Open", inline = "DayOpen", group = GRP_LEVEL_COLORS)
+dayOpenStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "DayOpen", group = GRP_LEVEL_COLORS)
+weekOpenColorInput = input.color(color.rgb(30, 136, 229), "Week Open", inline = "WeekOpen", group = GRP_LEVEL_COLORS)
+weekOpenStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "WeekOpen", group = GRP_LEVEL_COLORS)
+ibHighColorInput = input.color(color.rgb(123, 31, 162), "IB High", inline = "IBHigh", group = GRP_LEVEL_COLORS)
+ibHighStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "IBHigh", group = GRP_LEVEL_COLORS)
+ibLowColorInput = input.color(color.rgb(123, 31, 162), "IB Low", inline = "IBLow", group = GRP_LEVEL_COLORS)
+ibLowStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "IBLow", group = GRP_LEVEL_COLORS)
+pwcColorInput = input.color(color.rgb(120, 120, 120), "PWC", inline = "PWC", group = GRP_LEVEL_COLORS)
+pwcStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "PWC", group = GRP_LEVEL_COLORS)
+pivotColorInput = input.color(color.rgb(96, 125, 139), "Pivot", inline = "Pivot", group = GRP_LEVEL_COLORS)
+pivotStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "Pivot", group = GRP_LEVEL_COLORS)
+r1ColorInput = input.color(color.rgb(96, 125, 139), "R1", inline = "R1", group = GRP_LEVEL_COLORS)
+r1StyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "R1", group = GRP_LEVEL_COLORS)
+r2ColorInput = input.color(color.rgb(96, 125, 139), "R2", inline = "R2", group = GRP_LEVEL_COLORS)
+r2StyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "R2", group = GRP_LEVEL_COLORS)
+s1ColorInput = input.color(color.rgb(96, 125, 139), "S1", inline = "S1", group = GRP_LEVEL_COLORS)
+s1StyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "S1", group = GRP_LEVEL_COLORS)
+s2ColorInput = input.color(color.rgb(96, 125, 139), "S2", inline = "S2", group = GRP_LEVEL_COLORS)
+s2StyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "S2", group = GRP_LEVEL_COLORS)
+pmHighColorInput = input.color(color.rgb(120, 120, 120), "PM High", inline = "PMHigh", group = GRP_LEVEL_COLORS)
+pmHighStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "PMHigh", group = GRP_LEVEL_COLORS)
+pmLowColorInput = input.color(color.rgb(120, 120, 120), "PM Low", inline = "PMLow", group = GRP_LEVEL_COLORS)
+pmLowStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "PMLow", group = GRP_LEVEL_COLORS)
+orHighColorInput = input.color(color.green, "OR High", inline = "ORHigh", group = GRP_LEVEL_COLORS)
+orHighStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "ORHigh", group = GRP_LEVEL_COLORS)
+orLowColorInput = input.color(color.red, "OR Low", inline = "ORLow", group = GRP_LEVEL_COLORS)
+orLowStyleInput = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "ORLow", group = GRP_LEVEL_COLORS)
+
+GRP_LEVEL_WIDTHS = "Level line widths"
+criticalWidthInput = input.int(2, "Critical levels (PDH/PDL/ONH/ONL/PWH/PWL)", minval = 1, maxval = 5,
+     group = GRP_LEVEL_WIDTHS)
+vwapWidthInput = input.int(2, "VWAP", minval = 1, maxval = 5, group = GRP_LEVEL_WIDTHS)
+otherWidthInput = input.int(1, "Other levels", minval = 1, maxval = 5, group = GRP_LEVEL_WIDTHS)
+orWidthInput = input.int(1, "OR levels", minval = 1, maxval = 5, group = GRP_LEVEL_WIDTHS)
 
 f_formatPrice(float price) =>
     str.tostring(price, format.mintick)
 
 f_levelLabelText(string levelName, float levelPrice) =>
     showLevelPriceInput ? levelName + " (" + f_formatPrice(levelPrice) + ")" : levelName
+
+// Style dropdown text -> line style of the drawing object.
+f_lineStyle(string styleText) =>
+    styleText == "Dashed" ? line.style_dashed : styleText == "Dotted" ? line.style_dotted : line.style_solid
 
 // UNIX time (ms) of the session's closing time on the calendar day of referenceTime.
 f_sessionCloseTime(string sessionText, int referenceTime) =>
@@ -476,35 +527,35 @@ if setupState == 2 and bar_index > breakoutBarIndex and barstate.isconfirmed
 // -----------------------------------------------------------------------------
 // Price scale badges (values shown on the price axis)
 // -----------------------------------------------------------------------------
-plot(displayPdh, "Previous Day High", color = CRITICAL_HIGH_COLOR, display = display.price_scale)
-plot(displayPdl, "Previous Day Low", color = CRITICAL_LOW_COLOR, display = display.price_scale)
-plot(displayOnh, "Overnight High", color = CRITICAL_HIGH_COLOR, display = display.price_scale)
-plot(displayOnl, "Overnight Low", color = CRITICAL_LOW_COLOR, display = display.price_scale)
-plot(displayPwh, "Previous Week High", color = CRITICAL_HIGH_COLOR, display = display.price_scale)
-plot(displayPwl, "Previous Week Low", color = CRITICAL_LOW_COLOR, display = display.price_scale)
-plot(displayVwap, "Session VWAP", color = VWAP_COLOR, linewidth = 2, style = plot.style_linebr)
+plot(displayPdh, "Previous Day High", color = pdhColorInput, display = display.price_scale)
+plot(displayPdl, "Previous Day Low", color = pdlColorInput, display = display.price_scale)
+plot(displayOnh, "Overnight High", color = onhColorInput, display = display.price_scale)
+plot(displayOnl, "Overnight Low", color = onlColorInput, display = display.price_scale)
+plot(displayPwh, "Previous Week High", color = pwhColorInput, display = display.price_scale)
+plot(displayPwl, "Previous Week Low", color = pwlColorInput, display = display.price_scale)
+plot(displayVwap, "Session VWAP", color = vwapColorInput, linewidth = vwapWidthInput, style = plot.style_linebr)
 
-plot(displayPdc, "Previous Day Close", color = IMPORTANT_COLOR, display = display.price_scale)
-plot(displayDayOpen, "Daily Open", color = IMPORTANT_COLOR, display = display.price_scale)
-plot(displayWeekOpen, "Weekly Open", color = IMPORTANT_COLOR, display = display.price_scale)
-plot(displayIbHigh, "Initial Balance High", color = IB_COLOR, display = display.price_scale)
-plot(displayIbLow, "Initial Balance Low", color = IB_COLOR, display = display.price_scale)
+plot(displayPdc, "Previous Day Close", color = pdcColorInput, display = display.price_scale)
+plot(displayDayOpen, "Daily Open", color = dayOpenColorInput, display = display.price_scale)
+plot(displayWeekOpen, "Weekly Open", color = weekOpenColorInput, display = display.price_scale)
+plot(displayIbHigh, "Initial Balance High", color = ibHighColorInput, display = display.price_scale)
+plot(displayIbLow, "Initial Balance Low", color = ibLowColorInput, display = display.price_scale)
 
-plot(displayPwc, "Previous Week Close", color = REFERENCE_COLOR, display = display.price_scale)
-plot(displayPivot, "Pivot", color = PIVOT_COLOR, display = display.price_scale)
-plot(displayR1, "R1", color = PIVOT_COLOR, display = display.price_scale)
-plot(displayR2, "R2", color = PIVOT_COLOR, display = display.price_scale)
-plot(displayS1, "S1", color = PIVOT_COLOR, display = display.price_scale)
-plot(displayS2, "S2", color = PIVOT_COLOR, display = display.price_scale)
-plot(displayPmh, "Previous Month High", color = REFERENCE_COLOR, display = display.price_scale)
-plot(displayPml, "Previous Month Low", color = REFERENCE_COLOR, display = display.price_scale)
+plot(displayPwc, "Previous Week Close", color = pwcColorInput, display = display.price_scale)
+plot(displayPivot, "Pivot", color = pivotColorInput, display = display.price_scale)
+plot(displayR1, "R1", color = r1ColorInput, display = display.price_scale)
+plot(displayR2, "R2", color = r2ColorInput, display = display.price_scale)
+plot(displayS1, "S1", color = s1ColorInput, display = display.price_scale)
+plot(displayS2, "S2", color = s2ColorInput, display = display.price_scale)
+plot(displayPmh, "Previous Month High", color = pmHighColorInput, display = display.price_scale)
+plot(displayPml, "Previous Month Low", color = pmLowColorInput, display = display.price_scale)
 
 // OR levels: values are shown on the price axis only; the lines below draw them on the chart.
 float orHighDisplay = showLevelsInput and inRegularSession ? openingRangeHigh : na
 float orLowDisplay = showLevelsInput and inRegularSession ? openingRangeLow : na
 
-plot(orHighDisplay, "OR high", color = OR_HIGH_COLOR, display = display.price_scale)
-plot(orLowDisplay, "OR low", color = OR_LOW_COLOR, display = display.price_scale)
+plot(orHighDisplay, "OR high", color = orHighColorInput, display = display.price_scale)
+plot(orLowDisplay, "OR low", color = orLowColorInput, display = display.price_scale)
 
 // -----------------------------------------------------------------------------
 // Key level lines (drawn to the session close) and right-edge name labels
@@ -512,12 +563,22 @@ plot(orLowDisplay, "OR low", color = OR_LOW_COLOR, display = display.price_scale
 var array<string> levelShortNames = array.from("PDH", "PDL", "ONH", "ONL", "PWH", "PWL",
      "PDC", "Day Open", "Week Open", "IB High", "IB Low", "PWC", "Pivot", "R1", "R2",
      "S1", "S2", "PM High", "PM Low")
-var array<color> levelLineColors = array.from(CRITICAL_HIGH_COLOR, CRITICAL_LOW_COLOR,
-     CRITICAL_HIGH_COLOR, CRITICAL_LOW_COLOR, CRITICAL_HIGH_COLOR, CRITICAL_LOW_COLOR,
-     IMPORTANT_COLOR, IMPORTANT_COLOR, IMPORTANT_COLOR, IB_COLOR, IB_COLOR, REFERENCE_COLOR,
-     PIVOT_COLOR, PIVOT_COLOR, PIVOT_COLOR, PIVOT_COLOR, PIVOT_COLOR, REFERENCE_COLOR,
-     REFERENCE_COLOR)
-var array<int> levelLineWidths = array.from(2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+var array<color> levelLineColors = array.from(pdhColorInput, pdlColorInput, onhColorInput,
+     onlColorInput, pwhColorInput, pwlColorInput, pdcColorInput, dayOpenColorInput,
+     weekOpenColorInput, ibHighColorInput, ibLowColorInput, pwcColorInput, pivotColorInput,
+     r1ColorInput, r2ColorInput, s1ColorInput, s2ColorInput, pmHighColorInput, pmLowColorInput)
+var array<int> levelLineWidths = array.from(criticalWidthInput, criticalWidthInput,
+     criticalWidthInput, criticalWidthInput, criticalWidthInput, criticalWidthInput,
+     otherWidthInput, otherWidthInput, otherWidthInput, otherWidthInput, otherWidthInput,
+     otherWidthInput, otherWidthInput, otherWidthInput, otherWidthInput, otherWidthInput,
+     otherWidthInput, otherWidthInput, otherWidthInput)
+var array<string> levelLineStyles = array.from(f_lineStyle(pdhStyleInput), f_lineStyle(pdlStyleInput),
+     f_lineStyle(onhStyleInput), f_lineStyle(onlStyleInput), f_lineStyle(pwhStyleInput),
+     f_lineStyle(pwlStyleInput), f_lineStyle(pdcStyleInput), f_lineStyle(dayOpenStyleInput),
+     f_lineStyle(weekOpenStyleInput), f_lineStyle(ibHighStyleInput), f_lineStyle(ibLowStyleInput),
+     f_lineStyle(pwcStyleInput), f_lineStyle(pivotStyleInput), f_lineStyle(r1StyleInput),
+     f_lineStyle(r2StyleInput), f_lineStyle(s1StyleInput), f_lineStyle(s2StyleInput),
+     f_lineStyle(pmHighStyleInput), f_lineStyle(pmLowStyleInput))
 
 array<float> levelPrices = array.from(displayPdh, displayPdl, displayOnh, displayOnl,
      displayPwh, displayPwl, displayPdc, displayDayOpen, displayWeekOpen, displayIbHigh,
@@ -573,6 +634,7 @@ if inRegularSession and not na(sessionCloseTime)
                 levelLine := line.new(time, levelPrice, sessionCloseTime, levelPrice,
                      xloc = xloc.bar_time,
                      color = array.get(levelLineColors, levelIndex),
+                     style = array.get(levelLineStyles, levelIndex),
                      width = array.get(levelLineWidths, levelIndex))
                 array.set(levelLines, levelIndex, levelLine)
 
@@ -609,7 +671,7 @@ if barstate.islast
         if na(vwapLabel)
             vwapLabel := label.new(rightEdgeTime, displayVwap, vwapText,
                  xloc = xloc.bar_time, yloc = yloc.price,
-                 style = label.style_none, textcolor = VWAP_COLOR,
+                 style = label.style_none, textcolor = vwapColorInput,
                  size = size.small, textalign = text.align_right)
         else
             label.set_xy(vwapLabel, rightEdgeTime, displayVwap)
@@ -625,16 +687,16 @@ var label orLowLabel = na
 
 // When the session finishes and history is on, each line gets its name label at its session-close end.
 if sessionEnd and showHistoryLevelsInput
-    f_createHistoryLevelLabel(orHighLine, "OR High", OR_HIGH_COLOR)
-    f_createHistoryLevelLabel(orLowLine, "OR Low", OR_LOW_COLOR)
+    f_createHistoryLevelLabel(orHighLine, "OR High", orHighColorInput)
+    f_createHistoryLevelLabel(orLowLine, "OR Low", orLowColorInput)
     orHighLine := na
     orLowLine := na
 
 // Fallback when the session ended without a post-session bar: finish the day here (label or drop the lines).
 if newTradingDay
     if showHistoryLevelsInput
-        f_createHistoryLevelLabel(orHighLine, "OR High", OR_HIGH_COLOR)
-        f_createHistoryLevelLabel(orLowLine, "OR Low", OR_LOW_COLOR)
+        f_createHistoryLevelLabel(orHighLine, "OR High", orHighColorInput)
+        f_createHistoryLevelLabel(orLowLine, "OR Low", orLowColorInput)
     else
         if not na(orHighLine)
             line.delete(orHighLine)
@@ -647,9 +709,11 @@ if newTradingDay
 if inRegularSession and showLevelsInput and not na(openingRangeHigh) and not na(openingRangeLow) and not na(sessionCloseTime)
     if na(orHighLine)
         orHighLine := line.new(time, openingRangeHigh, sessionCloseTime, openingRangeHigh,
-             xloc = xloc.bar_time, color = OR_HIGH_COLOR)
+             xloc = xloc.bar_time, color = orHighColorInput, style = f_lineStyle(orHighStyleInput),
+             width = orWidthInput)
         orLowLine := line.new(time, openingRangeLow, sessionCloseTime, openingRangeLow,
-             xloc = xloc.bar_time, color = OR_LOW_COLOR)
+             xloc = xloc.bar_time, color = orLowColorInput, style = f_lineStyle(orLowStyleInput),
+             width = orWidthInput)
     else if inOpeningRange
         line.set_y1(orHighLine, openingRangeHigh)
         line.set_y2(orHighLine, openingRangeHigh)
@@ -657,8 +721,8 @@ if inRegularSession and showLevelsInput and not na(openingRangeHigh) and not na(
         line.set_y2(orLowLine, openingRangeLow)
 
 if barstate.islast
-    orHighLabel := f_updateLevelLabel(orHighLabel, orHighDisplay, "OR High", OR_HIGH_COLOR, rightEdgeTime)
-    orLowLabel := f_updateLevelLabel(orLowLabel, orLowDisplay, "OR Low", OR_LOW_COLOR, rightEdgeTime)
+    orHighLabel := f_updateLevelLabel(orHighLabel, orHighDisplay, "OR High", orHighColorInput, rightEdgeTime)
+    orLowLabel := f_updateLevelLabel(orLowLabel, orLowDisplay, "OR Low", orLowColorInput, rightEdgeTime)
 
 // -----------------------------------------------------------------------------
 // ORB filter markers and alerts
