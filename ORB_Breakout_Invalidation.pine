@@ -1,0 +1,325 @@
+//@version=6
+indicator(
+     "ORB Break Out / Invalidated [5m]",
+     overlay = true,
+     max_labels_count = 500,
+     max_lines_count = 500
+)
+
+// -----------------------------------------------------------------------------
+// Inputs
+// -----------------------------------------------------------------------------
+GRP_SESSION = "Session"
+sessionInput = input.session("0930-1600", "Regular session", group = GRP_SESSION)
+openingRangeMinutesInput = input.int(15, "Opening range (minutes)", minval = 5, maxval = 60, step = 5,
+     group = GRP_SESSION,
+     tooltip = "Starts on the first regular-session bar and uses candle wicks.")
+entryWindowInput = input.session("0945-1530", "Breakout detection window", group = GRP_SESSION,
+     tooltip = "Breakouts are detected only inside this New York session window.")
+
+GRP_SETUP = "ORB setup"
+noTouchBarsInput = input.int(1, "No-touch candles (n)", minval = 0, maxval = 20, group = GRP_SETUP,
+     tooltip = "The breakout candle is not counted. A touch during these candles invalidates the setup. Touches after the filter are valid Long/Short signals.")
+rearmAfterInvalidationInput = input.bool(true, "Re-arm after invalidation", group = GRP_SETUP,
+     tooltip = "Allows a later valid breakout after an earlier setup was invalidated during the n-candle filter.")
+allowLongInput = input.bool(true, "Detect bullish breakouts", group = GRP_SETUP)
+allowShortInput = input.bool(true, "Detect bearish breakouts", group = GRP_SETUP)
+
+GRP_DISPLAY = "Display"
+showLevelsInput = input.bool(true, "Show ORB levels", group = GRP_DISPLAY)
+showBreakoutLabelsInput = input.bool(true, "Show Break Out labels", group = GRP_DISPLAY)
+showInvalidatedLabelsInput = input.bool(true, "Show Invalidated labels", group = GRP_DISPLAY)
+showLongShortLabelsInput = input.bool(true, "Show Long/Short labels", group = GRP_DISPLAY)
+showFilterMarkersInput = input.bool(false, "Show no-touch filter progress", group = GRP_DISPLAY)
+showLevelPriceInput = input.bool(false, "Show price in level labels", group = GRP_DISPLAY,
+     tooltip = "Off: labels show only the level name (OR High). On: name and price (OR High (736.62)).")
+showHistoryLevelsInput = input.bool(false, "Show history levels", group = GRP_DISPLAY,
+     tooltip = "Off: only the current session's OR levels are drawn. On: past sessions keep their own lines and labels, ending at their session close.")
+
+GRP_ALERTS = "Alerts"
+alertBreakoutInput = input.bool(true, "Break Out", group = GRP_ALERTS)
+alertInvalidatedInput = input.bool(true, "Invalidated", group = GRP_ALERTS)
+alertFilterPassedInput = input.bool(false, "Filter passed", group = GRP_ALERTS)
+alertLongInput = input.bool(true, "Long", group = GRP_ALERTS)
+alertShortInput = input.bool(true, "Short", group = GRP_ALERTS)
+
+string TIMEZONE = "America/New_York"
+
+color OR_HIGH_COLOR = color.new(color.green, 0)
+color OR_LOW_COLOR = color.new(color.red, 0)
+
+f_alertMessage(string signalText, string priceText) =>
+    signalText + " | " + syminfo.ticker + " | TF " + timeframe.period +
+         (priceText == "" ? "" : " | " + priceText)
+
+// UNIX time (ms) of the session's closing time on the calendar day of referenceTime.
+f_sessionCloseTime(string sessionText, int referenceTime) =>
+    array<string> sessionParts = str.split(sessionText, "-")
+    string openText = array.get(sessionParts, 0)
+    string closeText = array.size(sessionParts) > 1 ? array.get(sessionParts, 1) : openText
+    int openHour = int(str.tonumber(str.substring(openText, 0, 2)))
+    int openMinute = int(str.tonumber(str.substring(openText, 2, 4)))
+    int closeHour = int(str.tonumber(str.substring(closeText, 0, 2)))
+    int closeMinute = int(str.tonumber(str.substring(closeText, 2, 4)))
+    int closeTime = timestamp(TIMEZONE, year(referenceTime, TIMEZONE), month(referenceTime, TIMEZONE),
+         dayofmonth(referenceTime, TIMEZONE), closeHour, closeMinute, 0)
+    bool crossesMidnight = closeHour * 60 + closeMinute <= openHour * 60 + openMinute
+    crossesMidnight ? closeTime + 86400000 : closeTime
+
+f_levelLabelText(string levelName, float levelPrice, bool showPrice) =>
+    showPrice ? levelName + " (" + str.tostring(levelPrice, format.mintick) + ")" : levelName
+
+// Name label placed at the end of a finished session's line (history levels).
+f_createHistoryLevelLabel(line levelLine, string levelName, color levelColor, bool showPrice) =>
+    label result = na
+    if not na(levelLine)
+        float historyPrice = line.get_y1(levelLine)
+        result := label.new(line.get_x2(levelLine), historyPrice,
+             f_levelLabelText(levelName, historyPrice, showPrice),
+             xloc = xloc.bar_time, yloc = yloc.price,
+             style = label.style_none, textcolor = levelColor,
+             size = size.small, textalign = text.align_right)
+    result
+
+f_updateLevelLabel(label levelLabel, float levelPrice, string levelName, color levelColor, bool showPrice, int rightEdgeTime) =>
+    label result = levelLabel
+    if na(levelPrice)
+        if not na(result)
+            label.delete(result)
+        result := na
+    else
+        string levelText = f_levelLabelText(levelName, levelPrice, showPrice)
+        if na(result)
+            result := label.new(rightEdgeTime, levelPrice, levelText,
+                 xloc = xloc.bar_time, yloc = yloc.price,
+                 style = label.style_none, textcolor = levelColor,
+                 size = size.small, textalign = text.align_right)
+        else
+            label.set_xy(result, rightEdgeTime, levelPrice)
+            label.set_text(result, levelText)
+            label.set_textcolor(result, levelColor)
+    result
+
+// -----------------------------------------------------------------------------
+// Session and opening range
+// -----------------------------------------------------------------------------
+bool inRegularSession = not na(time(timeframe.period, sessionInput, TIMEZONE))
+bool inEntryWindow = not na(time(timeframe.period, entryWindowInput, TIMEZONE))
+
+int nyDate = year(time, TIMEZONE) * 10000 + month(time, TIMEZONE) * 100 + dayofmonth(time, TIMEZONE)
+var int lastNyDate = na
+bool newTradingDay = na(lastNyDate) or nyDate != lastNyDate
+lastNyDate := nyDate
+
+var bool sessionStartedToday = false
+var int sessionStartTime = na
+var int sessionCloseTime = na
+var float openingRangeHigh = na
+var float openingRangeLow = na
+var bool openingRangeComplete = false
+var int openingRangeBars = 0
+
+if newTradingDay
+    sessionStartedToday := false
+    sessionStartTime := na
+    openingRangeHigh := na
+    openingRangeLow := na
+    openingRangeComplete := false
+    openingRangeBars := 0
+
+bool firstSessionBar = inRegularSession and not sessionStartedToday
+if firstSessionBar
+    sessionStartedToday := true
+    sessionStartTime := time
+    sessionCloseTime := f_sessionCloseTime(sessionInput, time)
+
+float sessionElapsedMinutes = inRegularSession and not na(sessionStartTime) ? (time - sessionStartTime) / 60000.0 : na
+bool inOpeningRange = inRegularSession and not na(sessionElapsedMinutes) and sessionElapsedMinutes >= 0 and
+     sessionElapsedMinutes < openingRangeMinutesInput
+
+if inOpeningRange
+    openingRangeHigh := na(openingRangeHigh) ? high : math.max(openingRangeHigh, high)
+    openingRangeLow := na(openingRangeLow) ? low : math.min(openingRangeLow, low)
+    openingRangeBars += 1
+else if inRegularSession and not openingRangeComplete and openingRangeBars > 0
+    openingRangeComplete := true
+
+// -----------------------------------------------------------------------------
+// Breakout and no-touch filter state
+// 0 = waiting for breakout, 1 = checking no-touch candles,
+// 2 = filter passed / waiting for retest, 3 = used/invalidated and waiting for re-arm
+// -----------------------------------------------------------------------------
+var int setupState = 0
+var int setupDirection = 0 // 1 = bullish, -1 = bearish, 0 = none
+var int noTouchBarsRemaining = 0
+var int breakoutBarIndex = na
+
+bool breakoutDetected = false
+bool invalidated = false
+bool filterPassed = false
+bool longSignal = false
+bool shortSignal = false
+
+if newTradingDay
+    setupState := 0
+    setupDirection := 0
+    noTouchBarsRemaining := 0
+    breakoutBarIndex := na
+
+bool rangeReady = openingRangeComplete and inRegularSession and not inOpeningRange
+bool canDetectBreakout = rangeReady and inEntryWindow and setupState == 0 and barstate.isconfirmed
+
+bool bearishBreakout = canDetectBreakout and allowShortInput and close < openingRangeLow
+bool bullishBreakout = canDetectBreakout and allowLongInput and close > openingRangeHigh
+
+if bullishBreakout
+    breakoutDetected := true
+    breakoutBarIndex := bar_index
+    setupDirection := 1
+    noTouchBarsRemaining := noTouchBarsInput
+    setupState := noTouchBarsInput == 0 ? 2 : 1
+    if showBreakoutLabelsInput
+        label.new(bar_index, low, "Break Out",
+             style = label.style_label_up, color = color.new(color.green, 0),
+             textcolor = color.white, size = size.small)
+    if alertBreakoutInput
+        alert(f_alertMessage("ORB Break Out (bullish)", "close " + str.tostring(close, format.mintick)),
+             alert.freq_once_per_bar_close)
+
+else if bearishBreakout
+    breakoutDetected := true
+    breakoutBarIndex := bar_index
+    setupDirection := -1
+    noTouchBarsRemaining := noTouchBarsInput
+    setupState := noTouchBarsInput == 0 ? 2 : 1
+    if showBreakoutLabelsInput
+        label.new(bar_index, high, "Break Out",
+             style = label.style_label_down, color = color.new(color.red, 0),
+             textcolor = color.white, size = size.small)
+    if alertBreakoutInput
+        alert(f_alertMessage("ORB Break Out (bearish)", "close " + str.tostring(close, format.mintick)),
+             alert.freq_once_per_bar_close)
+
+// Only touches during the required n-candle filter invalidate the setup.
+if setupState == 1 and bar_index > breakoutBarIndex and barstate.isconfirmed
+    bool touchedLevel = setupDirection == 1 ? low <= openingRangeHigh : high >= openingRangeLow
+    if touchedLevel
+        invalidated := true
+        setupState := rearmAfterInvalidationInput ? 0 : 3
+        setupDirection := 0
+        if showInvalidatedLabelsInput
+            label.new(bar_index, high, "Invalidated",
+                 style = label.style_label_down, color = color.new(color.yellow, 0),
+                 textcolor = color.black, size = size.small)
+        if alertInvalidatedInput
+            alert(f_alertMessage("ORB Invalidated", "close " + str.tostring(close, format.mintick)),
+                 alert.freq_once_per_bar_close)
+    else
+        noTouchBarsRemaining -= 1
+        if noTouchBarsRemaining == 0
+            filterPassed := true
+            setupState := 2
+            if alertFilterPassedInput
+                alert(f_alertMessage("ORB Filter passed", ""), alert.freq_once_per_bar_close)
+
+// After the required n candles, a touch is a valid Long/Short signal.
+// It does not invalidate the setup, even if the retest candle closes through the level.
+if setupState == 2 and bar_index > breakoutBarIndex and barstate.isconfirmed
+    bool touchedLevel = setupDirection == 1 ? low <= openingRangeHigh : high >= openingRangeLow
+    if touchedLevel
+        if setupDirection == 1
+            longSignal := true
+            if showLongShortLabelsInput
+                label.new(bar_index, low, "Long",
+                     style = label.style_label_up, color = color.new(color.green, 0),
+                     textcolor = color.white, size = size.small)
+            if alertLongInput
+                alert(f_alertMessage("ORB Long", "retest " + str.tostring(openingRangeHigh, format.mintick)),
+                     alert.freq_once_per_bar_close)
+        else
+            shortSignal := true
+            if showLongShortLabelsInput
+                label.new(bar_index, high, "Short",
+                     style = label.style_label_down, color = color.new(color.red, 0),
+                     textcolor = color.white, size = size.small)
+            if alertShortInput
+                alert(f_alertMessage("ORB Short", "retest " + str.tostring(openingRangeLow, format.mintick)),
+                     alert.freq_once_per_bar_close)
+
+        // One Long/Short signal per setup.
+        setupState := 3
+        setupDirection := 0
+
+// -----------------------------------------------------------------------------
+// Level lines and labels
+// -----------------------------------------------------------------------------
+var line orHighLine = na
+var line orLowLine = na
+var label orHighLabel = na
+var label orLowLabel = na
+
+float orHighDisplay = showLevelsInput and inRegularSession ? openingRangeHigh : na
+float orLowDisplay = showLevelsInput and inRegularSession ? openingRangeLow : na
+int rightEdgeTime = chart.right_visible_bar_time
+
+// Lines are redrawn every session, so the previous session's lines are dropped unless history is on.
+if newTradingDay
+    if showHistoryLevelsInput
+        f_createHistoryLevelLabel(orHighLine, "OR High", OR_HIGH_COLOR, showLevelPriceInput)
+        f_createHistoryLevelLabel(orLowLine, "OR Low", OR_LOW_COLOR, showLevelPriceInput)
+    else
+        if not na(orHighLine)
+            line.delete(orHighLine)
+        if not na(orLowLine)
+            line.delete(orLowLine)
+    orHighLine := na
+    orLowLine := na
+
+// Lines start at the level's bar and end at the session close.
+if inRegularSession and showLevelsInput and not na(openingRangeHigh) and not na(openingRangeLow) and not na(sessionCloseTime)
+    if na(orHighLine)
+        orHighLine := line.new(time, openingRangeHigh, sessionCloseTime, openingRangeHigh,
+             xloc = xloc.bar_time, color = OR_HIGH_COLOR)
+        orLowLine := line.new(time, openingRangeLow, sessionCloseTime, openingRangeLow,
+             xloc = xloc.bar_time, color = OR_LOW_COLOR)
+    else if inOpeningRange
+        line.set_y1(orHighLine, openingRangeHigh)
+        line.set_y2(orHighLine, openingRangeHigh)
+        line.set_y1(orLowLine, openingRangeLow)
+        line.set_y2(orLowLine, openingRangeLow)
+
+if barstate.islast
+    orHighLabel := f_updateLevelLabel(orHighLabel, orHighDisplay, "OR High", OR_HIGH_COLOR, showLevelPriceInput, rightEdgeTime)
+    orLowLabel := f_updateLevelLabel(orLowLabel, orLowDisplay, "OR Low", OR_LOW_COLOR, showLevelPriceInput, rightEdgeTime)
+
+// The plot values are shown on the price axis only; the lines above draw them on the chart.
+plot(orHighDisplay, "OR high", color = OR_HIGH_COLOR, display = display.price_scale)
+plot(orLowDisplay, "OR low", color = OR_LOW_COLOR, display = display.price_scale)
+
+// -----------------------------------------------------------------------------
+// Visuals and alerts
+// -----------------------------------------------------------------------------
+plotshape(showFilterMarkersInput and setupState == 1 and barstate.isconfirmed and not invalidated,
+     title = "Filter candle", style = shape.circle, location = location.belowbar,
+     color = color.new(color.gray, 20), size = size.tiny)
+plotshape(showFilterMarkersInput and filterPassed, title = "Filter passed",
+     style = shape.diamond, location = location.belowbar, color = color.blue, size = size.tiny, text = "OK")
+
+alertcondition(breakoutDetected, "Break Out", "ORB Break Out on {{ticker}} at {{close}}")
+alertcondition(invalidated, "Invalidated", "ORB setup Invalidated on {{ticker}} at {{close}}")
+alertcondition(filterPassed, "Filter passed", "ORB no-touch filter passed on {{ticker}}")
+alertcondition(longSignal, "Long", "ORB Long signal on {{ticker}} at {{close}}")
+alertcondition(shortSignal, "Short", "ORB Short signal on {{ticker}} at {{close}}")
+alertcondition(longSignal or shortSignal, "Long/Short", "ORB Long/Short signal on {{ticker}} at {{close}}")
+
+bool anyAlertSignal = (alertBreakoutInput and breakoutDetected) or
+     (alertInvalidatedInput and invalidated) or
+     (alertFilterPassedInput and filterPassed) or
+     (alertLongInput and longSignal) or
+     (alertShortInput and shortSignal)
+alertcondition(anyAlertSignal, "ORB Any Signal",
+     "ORB signal on {{ticker}} at {{close}} (enable alert() function calls for per-signal messages)")
+
+bool wrongTimeframe = barstate.isfirst and timeframe.period != "5"
+if wrongTimeframe
+    runtime.error("This indicator is designed for a 5-minute chart.")
